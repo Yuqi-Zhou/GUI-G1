@@ -23,10 +23,8 @@
 
 import os
 import re
-import ast
 import json
 import torch
-from datetime import datetime
 from dataclasses import dataclass, field
 from typing import Optional
 
@@ -34,6 +32,7 @@ from PIL import Image
 from torch.utils.data import Dataset
 from transformers import Qwen2VLForConditionalGeneration
 
+from open_r1.grounding_rewards import box_reward, hit_reward, iou_reward
 from open_r1.trainer import Qwen2VLGRPOTrainer, GRPOConfig
 from trl import ModelConfig, ScriptArguments, TrlParser, get_peft_config
 from transformers import TrainingArguments
@@ -83,18 +82,6 @@ def custom_forward(
         return attn_output
 
 Qwen2_5_VLVisionFlashAttention2.forward = custom_forward
-
-def parse_json(json_output):
-    # Parsing out the markdown fencing
-    lines = json_output.splitlines()
-    for i, line in enumerate(lines):
-        if line == "```json":
-            json_output = "\n".join(lines[i+1:])  # Remove everything before "```json"
-            json_output = json_output.split("```")[0]  # Remove everything after the closing "```"
-            break  # Exit the loop once "```json" is found
-    return json_output
-
-
 
 # ----------------------- Main Script -----------------------
 @dataclass
@@ -221,105 +208,6 @@ class LazySupervisedDataset(Dataset):
             'rate': example['rate'],
             'prompt': make_conversation_image(example)['prompt'] if 'image' in example else make_conversation(example)['prompt'],
         }
-
-def iou_reward(completions, solution, **kwargs):
-    def iou(box1, box2):
-        inter_x1 = max(box1[0], box2[0])
-        inter_y1 = max(box1[1], box2[1])
-        inter_x2 = min(box1[2]-1, box2[2]-1)
-        inter_y2 = min(box1[3]-1, box2[3]-1)
-        if inter_x1 < inter_x2 and inter_y1 < inter_y2:
-            inter = (inter_x2-inter_x1+1)*(inter_y2-inter_y1+1)
-        else:
-            inter = 0
-        union = (box1[2]-box1[0])*(box1[3]-box1[1]) + (box2[2]-box2[0])*(box2[3]-box2[1]) - inter
-        return float(inter)/union
-    
-    contents = [completion[0]["content"] for completion in completions]
-    rewards = []
-    current_time = datetime.now().strftime("%d-%H-%M-%S-%f")
-    for content, sol in zip(contents, solution):
-        reward = 0.0
-        try:
-            json_output = ast.literal_eval(parse_json(content))
-            bbox_2d = json_output[0]['bbox_2d']
-            # TODO: set alpha
-            reward += 0.25*iou(bbox_2d, sol)
-        except Exception:
-            pass
-
-        rewards.append(reward)
-        if os.getenv("DEBUG_MODE") == "true":
-            log_path = os.getenv("LOG_PATH")
-            with open(log_path.replace('.txt', '_iou.txt'), "a", encoding='utf-8') as f:
-                f.write(f"------------- {current_time} iou reward: {reward} -------------\n")
-                f.write(f"Content: {content}\n")
-                f.write(f"Solution: {sol}\n")
-    return rewards
-
-
-def hit_reward(completions, solution, **kwargs):
-    
-    def is_point_inside_bbox(x, y, bbox):
-        x_min, y_min, x_max, y_max = bbox
-
-        if x_min <= x <= x_max and y_min <= y <= y_max:
-            return True
-        return False
-
-    contents = [completion[0]["content"] for completion in completions]
-    rewards = []
-    current_time = datetime.now().strftime("%d-%H-%M-%S-%f")
-    for content, sol in zip(contents, solution):
-        reward = 0.0
-        try:
-            json_output = ast.literal_eval(parse_json(content))
-            bbox_2d = json_output[0]['bbox_2d']
-            x, y = (bbox_2d[0] + bbox_2d[2])/2, (bbox_2d[1] + bbox_2d[3])/2
-            if is_point_inside_bbox(x, y, sol) is True:
-                reward += 1.0
-        except Exception:
-            pass
-
-        rewards.append(reward)
-        if os.getenv("DEBUG_MODE") == "true":
-            log_path = os.getenv("LOG_PATH")
-            with open(log_path.replace('.txt', '_hit.txt'), "a", encoding='utf-8') as f:
-                f.write(f"------------- {current_time} hit reward: {reward} -------------\n")
-                f.write(f"Content: {content}\n")
-                f.write(f"Solution: {sol}\n")
-    return rewards
-
-
-def box_reward(completions, solution, **kwargs):
-
-    images = kwargs['image']
-    contents = [completion[0]["content"] for completion in completions]
-    rewards = []
-    current_time = datetime.now().strftime("%d-%H-%M-%S-%f")
-    for content, sol, img in zip(contents, solution, images):
-        reward = 0.0
-        try:
-            json_output = ast.literal_eval(parse_json(content))
-            bbox_2d = json_output[0]['bbox_2d']
-            x1 = 1-abs(sol[0] - bbox_2d[0])/img.width
-            y1 = 1-abs(sol[1] - bbox_2d[1])/img.height
-            x2 = 1-abs(sol[2] - bbox_2d[2])/img.width
-            y2 = 1-abs(sol[3] - bbox_2d[3])/img.height
-            # TODO: Set beta
-            reward += 0.125 * 4/(1/x1+1/x2+1/y1+1/y2)
-        except Exception:
-            pass
-
-        rewards.append(reward)
-        if os.getenv("DEBUG_MODE") == "true":
-            log_path = os.getenv("LOG_PATH")
-            with open(log_path.replace('.txt', '_iou.txt'), "a", encoding='utf-8') as f:
-                f.write(f"------------- {current_time} iou reward: {reward} -------------\n")
-                f.write(f"Content: {content}\n")
-                f.write(f"Solution: {sol}\n")
-    return rewards
-
 
 reward_funcs_registry = {
     "hit": hit_reward,

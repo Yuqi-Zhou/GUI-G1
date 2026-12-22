@@ -30,6 +30,23 @@ In this work, we build upon the original [VLM-R1](https://github.com/omlab/VLM-R
 * Removed **length correction** from the GRPO objective and added a **difficulty coefficient** to enhance model robustness
 ---
 
+## Grounding reward correction
+
+The scores below predate this correction and have not been re-evaluated.
+Compared with `e581fe9`, the training rewards now reject malformed, inverted,
+empty or out-of-image predictions (zero for all three terms). Both boxes must
+use continuous xyxy coordinates in the supplied image's pixel space; right and
+bottom edges may equal the image dimensions. Invalid labels raise an error.
+IoU now accounts for one-pixel and fractional overlaps. The sampler already
+repeats examples, so reward inputs are no longer duplicated a second time.
+Weights remain Hit + 0.25 IoU + 0.125 Box (maximum 1.375).
+
+Run the CPU regression tests from the repository root without model dependencies:
+
+```bash
+PYTHONPATH=src/open-r1-multimodal/src python3 -m unittest discover -s src/open-r1-multimodal/tests -p test_grounding_rewards.py
+```
+
 ## Setup
 
 ```bash
