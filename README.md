@@ -1,6 +1,6 @@
 # GUI-G1
 
-The model checkpoint and training datasets are under review due to company policies and will be released soon. Thank you for your patience.
+The [GUI-G1-3B-v1 checkpoint](https://huggingface.co/Yuqi-Zhou/GUI-G1-3B-v1) is available. The example JSON in this repository is not the full training dataset.
 
 # News
 - **[2025/9/16]** Our model [**GUI-G1-3B-v1**](https://huggingface.co/Yuqi-Zhou/GUI-G1-3B-v1) in our paper is released.
@@ -14,10 +14,6 @@ The model checkpoint and training datasets are under review due to company polic
 </div>
 
 > This repository is based on [VLM-R1](https://github.com/omlab/VLM-R1), with several improvements and adaptations for our use case, especially on **Template**, **Reward Functions**, and **GRPO Objective**.
-
-<!--
-<font size=4><div align='center'> \[[🤗 Data(Coming Soon)](https://github.com/Yuqi-Zhou/GUI-G1)] \[[🤗 Checkpoint(Coming Soon)](https://github.com/Yuqi-Zhou/GUI-G1)] </div></font>
--->
 
 In this work, we build upon the original [VLM-R1](https://github.com/omlab/VLM-R1) frameworks. We introduce **GUI-G1**, a VLM fine-tuned for **GUI Grounding**.
 
@@ -71,10 +67,16 @@ bash src/open-r1-multimodal/run_scripts/run.sh
 
 ## Results
 
-| Model         | ScreenSpot | ScreenSPot-Pro |
-| ------------- | --------------- | ------------------- |
-| InfiGUI-R1-3B  |   87.5      |    35.7           |
-| **GUI-G1-3B** |    **90.3**    | **37.1**           |
+| Model | ScreenSpot-V2 | ScreenSpot-Pro |
+| --- | ---: | ---: |
+| **GUI-G1-3B** | **89.8%** | **35.9%** |
+
+ScreenSpot-V2 is reported on the [GUI-G1-3B-v1 model card](https://huggingface.co/Yuqi-Zhou/GUI-G1-3B-v1#benchmark-1-screenspotv2).
+ScreenSpot-Pro is the [official leaderboard entry for GUI-G1](https://github.com/GUI-Agent/grounding-leaderboard/blob/e966ba46241e9f155712fdb3427b7c8c12b8bedd/results/screenspot_pro.json#L2), rounded to one decimal place. The leaderboard does not specify a checkpoint revision.
+
+These public reference scores differ from the [original paper (Tables 4 and 5)](https://papers.neurips.cc/paper_files/paper/2025/file/89dcbea9f19960edd7765068adb13b1d-Paper-Conference.pdf#page=8).
+ScreenSpot-V2 uses revised annotations and should not be compared directly with the original ScreenSpot results.
+We could not verify full coverage of the 1,581 tasks from the published ScreenSpot-Pro breakdown.
 
 ---
 
