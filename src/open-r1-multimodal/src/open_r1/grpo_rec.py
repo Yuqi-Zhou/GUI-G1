@@ -192,11 +192,8 @@ class LazySupervisedDataset(Dataset):
         image_root = self.script_args.image_root
         if 'image' in example:
             image_path = os.path.join(image_root, example['image'])
-            while not os.path.exists(image_path):
-                print(f"Warning: Image {image_path} not found, randomly selecting another image")
-                new_index = random.randint(0, len(self.list_data_dict)-1)
-                example = self.list_data_dict[new_index]
-                image_path = os.path.join(image_root, example['image'])
+            if not os.path.isfile(image_path):
+                raise FileNotFoundError(image_path)
             image = Image.open(image_path).convert("RGB")
         else:
             image = None
