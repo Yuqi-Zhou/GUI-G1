@@ -735,7 +735,8 @@ class Qwen2VLGRPOTrainer(Trainer):
 
         # Compute final loss
         ## FIX
-        loss = ((per_token_loss * completion_mask).sum(dim=1) * torch.tensor(rates).to(per_token_loss.device) / 64).mean()
+        weighted = (per_token_loss * completion_mask).sum(dim=1) * per_token_loss.new_tensor(rates)
+        loss = (weighted / self.max_completion_length).mean()
         # Log clip ratio
         is_clipped = (per_token_loss1 < per_token_loss2).float()
         clip_ratio = (is_clipped * completion_mask).sum() / completion_mask.sum()

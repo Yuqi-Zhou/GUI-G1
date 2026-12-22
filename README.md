@@ -1,6 +1,6 @@
 # GUI-G1
 
-The model checkpoint and training datasets are under review due to company policies and will be released soon. Thank you for your patience.
+The checkpoint is linked below. The example JSON is not the full training set.
 
 # News
 - **[2025/9/16]** Our model [**GUI-G1-3B-v1**](https://huggingface.co/Yuqi-Zhou/GUI-G1-3B-v1) in our paper is released.
@@ -59,11 +59,17 @@ bash setup.sh
 
 Follow the steps below to prepare data and train the model:
 
-> 1. \[Data preparation instructions customized for your setup]
-> 2. \[Reference to your configuration files or modified scripts]
-> 3. Use the following command to launch training:
+Prepare a YAML following `src/open-r1-multimodal/data_config/rec.yaml`.
+JSON paths resolve from the repository root; image paths resolve from the
+image root. Missing images stop the run rather than resampling other rows.
+This launcher uses 4 GPUs x 8 rows x 1 accumulation step = 32 completion rows
+(8 generations per prompt, not 32 distinct prompts). The objective now
+normalizes by the configured maximum completion length (128), not a fixed 64.
 
 ```bash
+export BASE_MODEL_PATH=/path/to/base-model
+export BASE_DATASET_DIR=/path/to/images
+export DATA_CONFIG=/path/to/training.yaml
 bash src/open-r1-multimodal/run_scripts/run.sh
 ```
 
@@ -71,10 +77,26 @@ bash src/open-r1-multimodal/run_scripts/run.sh
 
 ## Results
 
-| Model         | ScreenSpot | ScreenSPot-Pro |
+Paper-reported results, not outputs of the updated scripts:
+
+| Model         | ScreenSpot | ScreenSpot-Pro |
 | ------------- | --------------- | ------------------- |
 | InfiGUI-R1-3B  |   87.5      |    35.7           |
 | **GUI-G1-3B** |    **90.3**    | **37.1**           |
+
+### Score saved ScreenSpot-Pro predictions
+
+Use one JSONL record per annotation, e.g.
+`{"id":"origin_windows_0","bbox_2d":[300,2077,324,2100]}`.
+Map boxes back to original screenshot pixels before scoring. This command
+does not run inference. It reports inclusive center hits over all 1,581
+annotations, plus breakdowns by domain, UI type, application and platform.
+Missing or invalid boxes count as misses. Duplicate or unknown IDs are errors.
+Historical predictions are not included, so this does not verify the reported 37.1.
+
+```bash
+PYTHONPATH=src/open-r1-multimodal/src python -m open_r1.score_pro /path/to/annotations predictions.jsonl
+```
 
 ---
 
